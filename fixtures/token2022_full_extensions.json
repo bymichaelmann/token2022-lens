@@ -1,0 +1,68 @@
+{
+  "address": "FULLextMintAddr1111111111111111111111111111111",
+  "programId": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "mintAuthority": "AuthorityAddr1111111111111111111111111111111",
+  "supply": "1000000000000000",
+  "decimals": 9,
+  "isInitialized": true,
+  "freezeAuthority": "FreezeAuthority111111111111111111111111111",
+  "extensions": {
+    "transferFeeConfig": {
+      "transferFeeConfigAuthority": "FeeAuthAddr111111111111111111111111111111",
+      "withdrawWithheldAuthority": "WithdrawAuth11111111111111111111111111111",
+      "withheldAmount": "5000000",
+      "olderTransferFee": {
+        "epoch": "0",
+        "maximumFee": "1000000000",
+        "transferFeeBasisPoints": 100
+      },
+      "newerTransferFee": {
+        "epoch": "100",
+        "maximumFee": "2000000000",
+        "transferFeeBasisPoints": 50
+      }
+    },
+    "transferHook": {
+      "authority": "HookAuthAddr11111111111111111111111111111",
+      "programId": "HookProgAddr11111111111111111111111111111"
+    },
+    "permanentDelegate": {
+      "delegate": "PermDelAddr11111111111111111111111111111"
+    },
+    "confidentialTransferMint": {
+      "authority": "ConfAuth11111111111111111111111111111111",
+      "autoApproveNewAccounts": true,
+      "auditorElgamalPubkey": null
+    },
+    "nonTransferable": null,
+    "defaultAccountState": {
+      "accountState": 1
+    },
+    "mintCloseAuthority": {
+      "closeAuthority": "CloseAuth111111111111111111111111111111"
+    },
+    "metadataPointer": {
+      "authority": "MetaAuth11111111111111111111111111111111",
+      "metadataAddress": "MetaAddr1111111111111111111111111111111"
+    },
+    "interestBearingConfig": {
+      "rateAuthority": "RateAuth1111111111111111111111111111111",
+      "initializationTimestamp": "1700000000",
+      "preUpdateAverageRate": 500,
+      "currentRate": 750
+    },
+    "groupPointer": {
+      "authority": "GrpAuth11111111111111111111111111111111",
+      "groupAddress": "GrpAddr1111111111111111111111111111111"
+    },
+    "immutableOwner": {
+      "enabled": true
+    },
+    "memoRequired": {
+      "enabled": true
+    },
+    "cpiGuard": {
+      "enabled": true
+    }
+  }
+}

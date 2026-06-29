@@ -1,29 +1,42 @@
 {
-  "name": "sol-token-cli",
-  "version": "1.0.0",
-  "description": "A public-good CLI tool for Solana developers — query token accounts, SOL balances, and token metadata on Solana mainnet",
-  "main": "dist/index.js",
+  "name": "token2022-lens",
+  "version": "0.1.0",
+  "description": "Decoding and risk-assessment engine for SPL Token-2022 (Token Extensions) on Solana",
+  "main": "dist/lib/index.js",
+  "types": "dist/lib/index.d.ts",
   "bin": {
-    "sol-token-cli": "dist/index.js",
-    "stcli": "dist/index.js"
+    "lens": "dist/cli/index.js"
   },
   "scripts": {
-    "prestart": "tsc",
-    "start": "node dist/index.js",
     "build": "tsc",
-    "dev": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build && npm run test",
+    "snapshot": "npx tsx scripts/snapshot.ts"
   },
+  "files": [
+    "dist/",
+    "fixtures/",
+    "schema/output.schema.json",
+    "README.md",
+    "LICENSE"
+  ],
   "keywords": [
     "solana",
-    "cli",
     "spl-token",
+    "token-2022",
+    "token-extensions",
     "blockchain",
     "web3",
-    "developer-tools",
-    "public-good"
+    "decoding",
+    "risk-assessment"
   ],
   "license": "MIT",
+  "author": "Michael Mann <michaelmann@disroot.org>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/michaelmann/token2022-lens"
+  },
   "dependencies": {
     "@solana/spl-token": "^0.4.6",
     "@solana/web3.js": "^1.95.0",
@@ -32,6 +45,7 @@
   "devDependencies": {
     "@types/node": "^20.14.0",
     "typescript": "^5.4.0",
-    "vitest": "^1.6.0"
+    "vitest": "^1.6.0",
+    "tsx": "^4.0.0"
   }
 }

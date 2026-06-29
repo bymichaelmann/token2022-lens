@@ -1,0 +1,21 @@
+{
+  "address": "SimpleTokenAcc11111111111111111111111111111",
+  "programId": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "owner": "WalletAddr1111111111111111111111111111111",
+  "amount": "1000000000",
+  "delegate": null,
+  "delegatedAmount": "0",
+  "isInitialized": true,
+  "isFrozen": false,
+  "isNative": false,
+  "closeAuthority": null,
+  "extensions": {
+    "immutableOwner": null,
+    "memoRequired": null,
+    "cpiGuard": null,
+    "transferFeeAmount": null,
+    "confidentialTransferAccount": null,
+    "nonTransferableAccount": null
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/michaelmann/token2022-lens/schema/output.schema.json",
+  "title": "Token2022LensOutput",
+  "description": "JSON Schema for normalized output from token2022-lens",
+  "type": "object",
+  "definitions": {
+    "optionalPubkey": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$" },
+        { "type": "null" }
+      ]
+    },
+    "transferFee": {
+      "type": "object",
+      "properties": {
+        "epoch": { "type": "string", "description": "Uint64 as decimal string" },
+        "maximumFee": { "type": "string", "description": "Uint64 as decimal string" },
+        "transferFeeBasisPoints": { "type": "integer", "minimum": 0, "maximum": 10000 }
+      },
+      "required": ["epoch", "maximumFee", "transferFeeBasisPoints"]
+    },
+    "mintExtensions": {
+      "type": "object",
+      "properties": {
+        "transferFeeConfig": { "$ref": "#/definitions/transferFeeConfig" },
+        "transferHook": { "$ref": "#/definitions/transferHook" },
+        "permanentDelegate": { "$ref": "#/definitions/permanentDelegate" },
+        "confidentialTransferMint": { "$ref": "#/definitions/confidentialTransferMint" },
+        "nonTransferable": { "$ref": "#/definitions/nonTransferable" },
+        "defaultAccountState": { "$ref": "#/definitions/defaultAccountState" },
+        "mintCloseAuthority": { "$ref": "#/definitions/mintCloseAuthority" },
+        "metadataPointer": { "$ref": "#/definitions/metadataPointer" },
+        "interestBearingConfig": { "$ref": "#/definitions/interestBearingConfig" },
+        "groupPointer": { "$ref": "#/definitions/groupPointer" },
+        "immutableOwner": { "$ref": "#/definitions/immutableOwner" },
+        "memoRequired": { "$ref": "#/definitions/memoRequired" },
+        "cpiGuard": { "$ref": "#/definitions/cpiGuardMint" }
+      },
+      "additionalProperties": false
+    },
+    "transferFeeConfig": {
+      "type": ["object", "null"],
+      "properties": {
+        "transferFeeConfigAuthority": { "$ref": "#/definitions/optionalPubkey" },
+        "withdrawWithheldAuthority": { "$ref": "#/definitions/optionalPubkey" },
+        "withheldAmount": { "type": "string" },
+        "olderTransferFee": { "$ref": "#/definitions/transferFee" },
+        "newerTransferFee": { "$ref": "#/definitions/transferFee" }
+      },
+      "required": ["transferFeeConfigAuthority", "withdrawWithheldAuthority", "withheldAmount", "olderTransferFee", "newerTransferFee"]
+    },
+    "transferHook": {
+      "type": ["object", "null"],
+      "properties": {
+        "authority": { "$ref": "#/definitions/optionalPubkey" },
+        "programId": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["authority", "programId"]
+    },
+    "permanentDelegate": {
+      "type": ["object", "null"],
+      "properties": {
+        "delegate": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["delegate"]
+    },
+    "confidentialTransferMint": {
+      "type": ["object", "null"],
+      "properties": {
+        "authority": { "$ref": "#/definitions/optionalPubkey" },
+        "autoApproveNewAccounts": { "type": "boolean" },
+        "auditorElgamalPubkey": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["authority", "autoApproveNewAccounts", "auditorElgamalPubkey"]
+    },
+    "nonTransferable": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    },
+    "defaultAccountState": {
+      "type": ["object", "null"],
+      "properties": {
+        "accountState": { "type": "integer" }
+      },
+      "required": ["accountState"]
+    },
+    "mintCloseAuthority": {
+      "type": ["object", "null"],
+      "properties": {
+        "closeAuthority": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["closeAuthority"]
+    },
+    "metadataPointer": {
+      "type": ["object", "null"],
+      "properties": {
+        "authority": { "$ref": "#/definitions/optionalPubkey" },
+        "metadataAddress": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["authority", "metadataAddress"]
+    },
+    "interestBearingConfig": {
+      "type": ["object", "null"],
+      "properties": {
+        "rateAuthority": { "$ref": "#/definitions/optionalPubkey" },
+        "initializationTimestamp": { "type": "string" },
+        "preUpdateAverageRate": { "type": "integer" },
+        "currentRate": { "type": "integer" }
+      },
+      "required": ["rateAuthority", "initializationTimestamp", "preUpdateAverageRate", "currentRate"]
+    },
+    "groupPointer": {
+      "type": ["object", "null"],
+      "properties": {
+        "authority": { "$ref": "#/definitions/optionalPubkey" },
+        "groupAddress": { "$ref": "#/definitions/optionalPubkey" }
+      },
+      "required": ["authority", "groupAddress"]
+    },
+    "immutableOwner": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    },
+    "memoRequired": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    },
+    "cpiGuardMint": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    }
+  },
+  "properties": {
+    "address": { "type": "string" },
+    "programId": { "type": "string" },
+    "mintAuthority": { "$ref": "#/definitions/optionalPubkey" },
+    "supply": { "type": "string" },
+    "decimals": { "type": "integer", "minimum": 0, "maximum": 18 },
+    "isInitialized": { "type": "boolean" },
+    "freezeAuthority": { "$ref": "#/definitions/optionalPubkey" },
+    "extensions": { "$ref": "#/definitions/mintExtensions" }
+  },
+  "required": ["address", "programId", "mintAuthority", "supply", "decimals", "isInitialized", "freezeAuthority", "extensions"],
+  "additionalProperties": false
+}

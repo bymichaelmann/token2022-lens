@@ -1,71 +1,66 @@
-# sol-token-cli
+# token2022-lens
 
-**A public-good CLI tool for the Solana developer community.**
-
-Query SPL token accounts, SOL balances, and token metadata on Solana mainnet — from your terminal.
+**Decoding and risk-assessment engine for SPL Token-2022 (Token Extensions) on Solana.**
 
 ```
-npx sol-token-cli balance 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-npx sol-token-cli tokens  6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-npx sol-token-cli info    EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+npx token2022-lens inspect-mint <address>
+npx token2022-lens risk <address>
+npx token2022-lens scan-wallet <address>
 ```
 
 ---
 
-## 🧭 Why this tool?
+## 🧭 Why token2022-lens?
 
-Solana developers frequently need quick, scriptable access to on-chain token
-data — checking wallet balances, auditing token accounts, or inspecting mint
-metadata. While block explorers exist, they are not always available in
-terminal workflows, CI/CD pipelines, or automation scripts.
+SPL Token-2022 (also called Token Extensions) introduces powerful new features
+— transfer fees, confidential transfers, permanent delegates, metadata pointers,
+interest-bearing tokens, and more. But most existing tooling was built for the
+original SPL Token program and silently misreads Token-2022 mints.
 
-**sol-token-cli** fills that gap. It is:
+**token2022-lens** is a library-first toolkit that:
 
-- **Lightweight** — no heavy frameworks, no GUI, just JSON-RPC calls
-- **Reliable** — retry logic with exponential backoff for rate-limited public
-  RPC endpoints
-- **Human-friendly** — formatted console output with colors and clear labels
-- **Scriptable** — returns exit codes and logs to stdout/stderr for programmatic
-  use
-- **Open-source (MIT)** — free for everyone, forever
+- **Correctly decodes** every Token-2022 extension type from raw on-chain data
+- **Assesses risk** using a rule-based engine — mint authority, permanent
+  delegates, transfer hooks, and other red flags
+- **Is fully typed** — TypeScript interfaces for every extension
+- **Ships as both a library and a CLI** — `npm install token2022-lens` for
+  programmatic use, or `npx lens` from the terminal
+- **Is tested against a golden corpus** of real mainnet fixtures
 
-This tool was built as a **public good** for the Solana ecosystem. We are
-to continue building free, open-source developer infrastructure.
+Built as open-source (MIT) by Michael Mann.
 
 ---
 
 ## 📦 Installation
 
-### Via npm (recommended)
-
 ```bash
-npm install -g sol-token-cli
+npm install token2022-lens
 ```
 
 ### From source
 
 ```bash
-git clone https://github.com/your-org/sol-token-cli.git
-cd sol-token-cli
+git clone https://github.com/michaelmann/token2022-lens.git
+cd token2022-lens
 npm install && npm run build
-npm start -- balance <address>
 ```
 
 ---
 
-## 🚀 Usage
+## 🚀 CLI Usage
 
 ```
-sol-token-cli <command> [options]
+lens <command> [options]
 ```
 
 ### Commands
 
-| Command     | Description                                |
-|-------------|--------------------------------------------|
-| `balance`   | Check the SOL balance of a wallet address  |
-| `tokens`    | List all SPL token accounts for a wallet   |
-| `info`      | Show metadata for an SPL token mint        |
+| Command            | Description                                    |
+|--------------------|------------------------------------------------|
+| `inspect-mint`     | Decode a Token-2022 mint with all extensions   |
+| `inspect-account`  | Decode a Token-2022 token account              |
+| `risk`             | Assess risk for a Token-2022 mint              |
+| `scan-wallet`      | Scan a wallet for all SPL Token / Token-2022 accounts |
 
 ### Options
 
@@ -75,171 +70,176 @@ sol-token-cli <command> [options]
 | `-h, --help`      | Show help message                                      |
 | `-V, --version`   | Show version number                                    |
 
-### Environment
-
-- `SOLANA_RPC_URL` — set a custom RPC endpoint (overrides the default, can be
-  overridden by `--rpc`)
-
----
-
-## 💡 Examples
-
-### Check SOL balance
+### Examples
 
 ```bash
-sol-token-cli balance 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-```
+# Inspect a mint
+lens inspect-mint EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
 
-Output:
-```
-  ╔══════════════════════════════════════════════╗
-  ║          SOL Balance Check                   ║
-  ╚══════════════════════════════════════════════╝
+# Assess risk
+lens risk EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
 
-    Address : 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-    Balance : 1.234567890 SOL
-```
-
-### List token accounts
-
-```bash
-sol-token-cli tokens 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-```
-
-Output:
-```
-  ╔══════════════════════════════════════════════╗
-  ║          SPL Token Accounts                  ║
-  ╚══════════════════════════════════════════════╝
-
-    Wallet              : 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
-    Token accounts      : 3
-
-    ── Account #1 ──────────────────────────
-       Token        : Wrapped SOL (SOL)
-       Mint         : So11111111111111111111111111111111111111112
-       Balance      : 0.50
-       Decimals     : 9
-       Account      : ...
-
-    ── Account #2 ──────────────────────────
-       Token        : USD Coin (USDC)
-       Mint         : EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-       Balance      : 100.00
-       Decimals     : 6
-       Account      : ...
-```
-
-### Show token info
-
-```bash
-sol-token-cli info EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-```
-
-Output:
-```
-  ╔══════════════════════════════════════════════╗
-  ║          Token Info                          ║
-  ╚══════════════════════════════════════════════╝
-
-    Mint Address    : EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
-    Name            : USD Coin
-    Symbol          : USDC
-    Supply          : 100,000,000.00
-    Decimals        : 6
-    Mint Authority  : None (immutable)
-    Freeze Authority: None
-    Initialized     : Yes
-```
-
-### Use a custom RPC endpoint
-
-```bash
-sol-token-cli --rpc https://your-custom-rpc.com balance <address>
-# or
-SOLANA_RPC_URL=https://your-custom-rpc.com sol-token-cli balance <address>
+# Scan a wallet
+lens scan-wallet 6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt
 ```
 
 ---
 
-## 🌐 Public RPC & Rate Limiting
+## 📚 Library API
 
-By default, the tool uses the public Solana mainnet RPC endpoint
-(`api.mainnet-beta.solana.com`). This endpoint is **rate-limited** to ensure
-fair usage. The tool includes automatic retry with exponential backoff:
+```typescript
+import {
+  inspectMint,
+  inspectAccount,
+  scanWallet,
+  assessRisk,
+  createConnection,
+  safeFetch,
+  fetchTokenMetadata,
+} from 'token2022-lens';
 
-1. If a **429 (Too Many Requests)** or timeout error is detected,
-   the tool waits `1s` before retrying.
-2. If it fails again, it waits `2s`, then `4s`, up to 3 attempts.
-3. After exhausting retries, a clear error message is shown.
+import type {
+  DecodedMint,
+  DecodedAccount,
+  RiskReport,
+  WalletScanResult,
+} from 'token2022-lens';
+```
 
-For production or frequent use, provide a dedicated RPC endpoint via the
-`--rpc` flag or `SOLANA_RPC_URL` environment variable.
+### `inspectMint(connection, mintAddress)`
+
+Fetches and decodes a Token-2022 or legacy SPL Token mint. Returns a
+`DecodedMint` with all extensions decoded, or `null` if not found.
+
+### `inspectAccount(connection, address)`
+
+Fetches and decodes a Token-2022 or legacy token account. Returns a
+`DecodedAccount` with account-level extensions, or `null` if not found.
+
+### `assessRisk(mint: DecodedMint): RiskReport`
+
+Analyzes a decoded mint for risk factors:
+
+| Risk Factor                   | Severity  | Description                                      |
+|-------------------------------|-----------|--------------------------------------------------|
+| Mint Authority Enabled        | HIGH      | Supply can be inflated                           |
+| Freeze Authority Enabled      | MEDIUM    | Accounts can be frozen                           |
+| Permanent Delegate            | CRITICAL  | Irrevocable delegate can burn/transfer any amount |
+| Transfer Fee Active           | MEDIUM    | Fees applied to all transfers                    |
+| Transfer Hook Active          | MEDIUM    | Custom program intercepts transfers              |
+| Mutable Interest Rate         | MEDIUM    | Rate authority can change yields                 |
+| Confidential Transfers        | MEDIUM    | Encrypted balances, harder to audit              |
+| Mint Close Authority          | MEDIUM    | Mint can be destroyed                            |
+| Non-Transferable Token        | LOW       | Soul-bound, no secondary market risk             |
+
+### `scanWallet(connection, ownerAddress)`
+
+Scans a wallet for all token accounts across both SPL Token and Token-2022
+programs. Returns a `WalletScanResult` with enriched asset data.
+
+### `safeFetch(fetcher, retries?, initialDelay?)`
+
+Wraps an RPC call with exponential backoff retry logic for rate limiting and
+timeouts.
 
 ---
 
-## 🛠 Technical Architecture
+## 🧪 Fixtures
+
+The `fixtures/` directory contains a golden corpus of decoded mint and account
+data for hermetic testing:
+
+| File | Description |
+|------|-------------|
+| `usdc_mint.json` | USDC (legacy SPL, no extensions) |
+| `token2022_full_extensions.json` | Synthetic Token-2022 mint with ALL extensions |
+| `token2022_non_transferable.json` | Non-transferable + immutable owner |
+| `token2022_simple_account.json` | Simple Token-2022 account |
+
+To refresh fixtures from mainnet:
+
+```bash
+npm run snapshot
+```
+
+---
+
+## 🏗 Project Structure
 
 ```
-sol-token-cli/
-├── package.json          # Dependencies & scripts
-├── tsconfig.json         # TypeScript configuration
-├── README.md             # This file
+token2022-lens/
 ├── src/
-│   ├── index.ts          # CLI entry point (Commander setup)
-│   ├── commands/
-│   │   ├── balance.ts    # SOL balance command
-│   │   ├── tokens.ts     # Token accounts command
-│   │   └── info.ts       # Token info command
-│   └── utils/
-│       ├── connection.ts # RPC connection + retry logic
-│       ├── metadata.ts   # Metaplex metadata fetching & parsing
-│       └── display.ts    # Output formatting helpers
+│   ├── lib/
+│   │   ├── index.ts                    # Public API re-exports
+│   │   ├── types.ts                    # TypeScript interfaces
+│   │   ├── inspectMint.ts              # Mint decoder
+│   │   ├── inspectAccount.ts           # Account decoder
+│   │   ├── scanWallet.ts               # Wallet scanner
+│   │   ├── risk.ts                      # Risk assessment engine
+│   │   └── extensions/
+│   │       ├── transferFee.ts
+│   │       ├── transferHook.ts
+│   │       ├── permanentDelegate.ts
+│   │       ├── confidentialTransfer.ts
+│   │       ├── nonTransferable.ts
+│   │       ├── defaultAccountState.ts
+│   │       ├── mintCloseAuthority.ts
+│   │       ├── metadataPointer.ts
+│   │       ├── interestBearing.ts
+│   │       ├── groupPointer.ts
+│   │       ├── immutableOwner.ts
+│   │       ├── memoRequired.ts
+│   │       ├── cpiGuard.ts
+│   │       └── transferFeeAmount.ts
+│   ├── cli/index.ts                    # CLI entry point
+│   ├── utils/
+│   │   ├── connection.ts               # RPC connection + retry
+│   │   └── metadata.ts                 # Metaplex metadata reader
+│   └── __tests__/
+│       └── unit/
+│           ├── connection.test.ts
+│           ├── inspectMint.test.ts
+│           ├── risk.test.ts
+│           └── inspectAccount.test.ts
+├── fixtures/                           # Golden corpus test data
+├── schema/
+│   └── output.schema.json              # JSON Schema for output
+├── scripts/
+│   └── snapshot.ts                     # Fixture capture script
+├── package.json
+├── tsconfig.json
+└── vitest.config.ts
 ```
 
-### Dependencies
-
-| Package                 | Purpose                                   |
-|-------------------------|-------------------------------------------|
-| `@solana/web3.js`       | Solana JSON-RPC connection & helpers      |
-| `@solana/spl-token`     | Mint info, token account queries          |
-| `commander`             | CLI argument parsing & help output        |
-
-### Metadata Resolution
-
-Token names and symbols are resolved from the **Metaplex Token Metadata**
-program (`metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s`). The tool derives the
-metadata PDA for each mint using `findProgramAddressSync` with the standard seed
-`["metadata", programId, mint]`, then parses the Borsh-serialized `Data` struct
-to extract `name`, `symbol`, and `uri`. Metadata fetching is best-effort —
-if no metadata account exists or parsing fails, the tool gracefully falls back
-to displaying "Unknown token".
-
 ---
 
-## 🧪 Test Addresses
+## 🔧 Development
 
-The following real Solana mainnet addresses are included in examples and can be
-used for testing:
+```bash
+# Install dependencies
+npm install
 
-| Type        | Address                                                                 |
-|-------------|-------------------------------------------------------------------------|
-| Wallet      | `6F5q4tbCjHMGhgCGKQidbQ5pLdNbNnL1dPqcBqzveLdt`                        |
-| Mint (SOL)  | `So11111111111111111111111111111111111111112` (Wrapped SOL)             |
-| Mint (USDC) | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (USD Coin)             |
+# Build
+npm run build
 
----
+# Test (hermetic, no network calls)
+npm test
 
-## 🤝 Contributing
+# Test in watch mode
+npm run test:watch
 
-Contributions are welcome! This is a community-maintained public good.
+# Type-check
+npx tsc --noEmit
+```
 
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Open a Pull Request
+### Adding a new extension decoder
 
-Please ensure tests pass and the output format is consistent.
+1. Create `src/lib/extensions/<name>.ts` with a `decode<Name>` function
+2. Add the interface to `src/lib/types.ts`
+3. Wire it up in `src/lib/inspectMint.ts` (or `inspectAccount.ts`)
+4. Export from `src/lib/index.ts`
+5. Add a fixture to `fixtures/`
+6. Write tests in `src/__tests__/unit/`
 
 ---
 
@@ -247,5 +247,6 @@ Please ensure tests pass and the output format is consistent.
 
 MIT — see [LICENSE](./LICENSE) for details.
 
----
+Author: Michael Mann <michaelmann@disroot.org>
 
+This is an independent, community-maintained open-source project.

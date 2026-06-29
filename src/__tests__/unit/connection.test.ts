@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { safeFetch } from '../utils/connection';
+import { safeFetch } from '../../utils/connection';
 
 describe('safeFetch', () => {
   beforeEach(() => {
@@ -59,14 +59,13 @@ describe('safeFetch', () => {
   });
 
   it('should throw after exhausting rate-limit retries', async () => {
-    // Use real timers with very small delays — no fake timers to avoid unhandled rejection tracking
     vi.useRealTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const error429 = new Error('429 rate limit');
     const fetcher = vi.fn().mockRejectedValue(error429);
 
     await expect(
-      safeFetch(fetcher, 3, 1),  // 1ms delays — very fast
+      safeFetch(fetcher, 3, 1),
     ).rejects.toThrow('429 rate limit');
 
     expect(fetcher).toHaveBeenCalledTimes(3);
