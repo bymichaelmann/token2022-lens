@@ -45,8 +45,11 @@ export function decodeTransferFeeConfig(tlvData: Buffer): TransferFeeConfig | nu
   const olderTransferFee = decodeTransferFee(data, offset);
   offset += 18; // 8 + 8 + 2
 
-  // newerTransferFee
-  const newerTransferFee = decodeTransferFee(data, offset);
+  // newerTransferFee (may be absent if data is truncated — e.g. PYUSD)
+  const newerTransferFee: TransferFee | null =
+    offset + 18 <= data.length
+      ? decodeTransferFee(data, offset)
+      : null;
 
   return {
     transferFeeConfigAuthority,

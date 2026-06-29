@@ -150,8 +150,8 @@ function printMint(mint: DecodedMint): void {
     console.log(`  ⚡ Transfer Fee Config:`);
     console.log(`     Authority  : ${ext.transferFeeConfig.transferFeeConfigAuthority ?? 'none'}`);
     console.log(`     Withdraw   : ${ext.transferFeeConfig.withdrawWithheldAuthority ?? 'none'}`);
-    console.log(`     Fee (bps)  : ${ext.transferFeeConfig.newerTransferFee.transferFeeBasisPoints}`);
-    console.log(`     Max Fee    : ${ext.transferFeeConfig.newerTransferFee.maximumFee}`);
+    console.log(`     Fee (bps)  : ${ext.transferFeeConfig.newerTransferFee?.transferFeeBasisPoints ?? '(none)'}`);
+    console.log(`     Max Fee    : ${ext.transferFeeConfig.newerTransferFee?.maximumFee?.toString() ?? '(none)'}`);
   }
 
   if (ext.transferHook) {

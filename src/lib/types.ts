@@ -51,7 +51,7 @@ export interface TransferFeeConfig {
   withdrawWithheldAuthority: string | null;
   withheldAmount: bigint;
   olderTransferFee: TransferFee;
-  newerTransferFee: TransferFee;
+  newerTransferFee: TransferFee | null;
 }
 
 export interface TransferFee {
