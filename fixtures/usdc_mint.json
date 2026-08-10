@@ -1,24 +1,6 @@
 {
   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-  "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-  "mintAuthority": null,
-  "supply": "3528493923671296",
-  "decimals": 6,
-  "isInitialized": true,
-  "freezeAuthority": null,
-  "extensions": {
-    "transferFeeConfig": null,
-    "transferHook": null,
-    "permanentDelegate": null,
-    "confidentialTransferMint": null,
-    "nonTransferable": null,
-    "defaultAccountState": null,
-    "mintCloseAuthority": null,
-    "metadataPointer": null,
-    "interestBearingConfig": null,
-    "groupPointer": null,
-    "immutableOwner": null,
-    "memoRequired": null,
-    "cpiGuard": null
-  }
+  "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+  "data": "AQAAAJj+huiNm+Lqi8HMpIeLKYjCQPUrhCS/tA7Rot3LXhmbsM1oAjjZHAAGAQEAAABicKqKWcWUBbRShshncubNEm6bil06OFNtN/e0FOi2Zw==",
+  "description": "USDC (legacy SPL Token program) — no extensions, 82-byte control fixture"
 }

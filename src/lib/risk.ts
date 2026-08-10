@@ -58,23 +58,15 @@ export function assessRisk(mint: DecodedMint): RiskReport {
         description: `The withdraw withheld authority (${ext.transferFeeConfig.withdrawWithheldAuthority}) can sweep accumulated transfer fees.`,
       });
     }
-    // Check newer fee basis points (may be null for truncated data, e.g. PYUSD)
+    // Transfer fee is applied per the newer fee schedule (never null — the
+    // fixed 108-byte POD layout always contains both fees).
     const newerFee = ext.transferFeeConfig.newerTransferFee;
-    if (newerFee && newerFee.transferFeeBasisPoints > 0) {
+    if (newerFee.transferFeeBasisPoints > 0) {
       const feePercent = (newerFee.transferFeeBasisPoints / 100).toFixed(2);
       factors.push({
         name: 'Transfer Fee Active',
         severity: 'medium',
         description: `A transfer fee of ${feePercent}% (${newerFee.transferFeeBasisPoints} bps, max ${newerFee.maximumFee}) is applied to all transfers.`,
-      });
-    }
-    // Fallback: also check olderTransferFee if newerFee is null
-    if (!newerFee && ext.transferFeeConfig.olderTransferFee.transferFeeBasisPoints > 0) {
-      const feePercent = (ext.transferFeeConfig.olderTransferFee.transferFeeBasisPoints / 100).toFixed(2);
-      factors.push({
-        name: 'Transfer Fee Active',
-        severity: 'medium',
-        description: `An older transfer fee of ${feePercent}% (${ext.transferFeeConfig.olderTransferFee.transferFeeBasisPoints} bps, max ${ext.transferFeeConfig.olderTransferFee.maximumFee}) is applied to all transfers.`,
       });
     }
   }

@@ -1,255 +1,338 @@
 import { describe, it, expect } from 'vitest';
-import { assessRisk } from '../../lib/risk';
+import { Connection, PublicKey } from '@solana/web3.js';
+import {
+  unpackMint,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  getExtensionTypes,
+  getTransferFeeConfig,
+  getTransferHook,
+  getPermanentDelegate,
+  getMintCloseAuthority,
+  getMetadataPointerState,
+  getInterestBearingMintConfigState,
+  getGroupPointerState,
+  getExtensionData,
+  ExtensionType,
+} from '@solana/spl-token';
+import { unpack } from '@solana/spl-token-metadata';
+
+import { inspectMint } from '../../lib/inspectMint';
 import { decodeTransferFeeConfig } from '../../lib/extensions/transferFee';
-import type { DecodedMint } from '../../lib/types';
+import { decodeTransferHook } from '../../lib/extensions/transferHook';
+import { decodePermanentDelegate } from '../../lib/extensions/permanentDelegate';
+import { decodeConfidentialTransferMint } from '../../lib/extensions/confidentialTransfer';
+import { decodeConfidentialTransferFeeConfig } from '../../lib/extensions/confidentialTransferFeeConfig';
+import { decodeMintCloseAuthority } from '../../lib/extensions/mintCloseAuthority';
+import { decodeMetadataPointer } from '../../lib/extensions/metadataPointer';
+import { decodeInterestBearingConfig } from '../../lib/extensions/interestBearing';
+import { decodeGroupPointer } from '../../lib/extensions/groupPointer';
+import { decodeTokenMetadata } from '../../lib/extensions/tokenMetadata';
 
-// Load fixture data
-import usdcMint from '../../../fixtures/usdc_mint.json';
-import fullExtensionsMint from '../../../fixtures/token2022_full_extensions.json';
-import nonTransferableMint from '../../../fixtures/token2022_non_transferable.json';
+// ─── Raw mainnet fixtures (account.data[0] as base64) ─────────────────────
 
-// Helper to convert serialized fixtures back to DecodedMint (bigints as strings)
-function asDecodedMint(fixture: any): DecodedMint {
-  return {
-    ...fixture,
-    supply: BigInt(fixture.supply),
-    extensions: {
-      ...fixture.extensions,
-      transferFeeConfig: fixture.extensions.transferFeeConfig
-        ? {
-            ...fixture.extensions.transferFeeConfig,
-            withheldAmount: BigInt(fixture.extensions.transferFeeConfig.withheldAmount),
-            olderTransferFee: {
-              ...fixture.extensions.transferFeeConfig.olderTransferFee,
-              epoch: BigInt(fixture.extensions.transferFeeConfig.olderTransferFee.epoch),
-              maximumFee: BigInt(fixture.extensions.transferFeeConfig.olderTransferFee.maximumFee),
-            },
-            newerTransferFee: {
-              ...fixture.extensions.transferFeeConfig.newerTransferFee,
-              epoch: BigInt(fixture.extensions.transferFeeConfig.newerTransferFee.epoch),
-              maximumFee: BigInt(fixture.extensions.transferFeeConfig.newerTransferFee.maximumFee),
-            },
-          }
-        : null,
-      interestBearingConfig: fixture.extensions.interestBearingConfig
-        ? {
-            ...fixture.extensions.interestBearingConfig,
-            initializationTimestamp: BigInt(fixture.extensions.interestBearingConfig.initializationTimestamp),
-          }
-        : null,
-    },
-  } as DecodedMint;
+import pyusdFixture from '../../../fixtures/pyusd_mint.json';
+import usdcFixture from '../../../fixtures/usdc_mint.json';
+import usdtFixture from '../../../fixtures/usdt_mint.json';
+
+interface RawMintFixture {
+  address: string;
+  owner: string;
+  data: string;
 }
 
-describe('inspectMint (via risk assessment on fixtures)', () => {
-  it('should decode USDC mint (legacy, no extensions)', () => {
-    const mint = asDecodedMint(usdcMint);
-    expect(mint.address).toBe('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-    expect(mint.programId).toBe('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-    expect(mint.mintAuthority).toBeNull();
-    expect(mint.freezeAuthority).toBeNull();
-    expect(mint.decimals).toBe(6);
-    expect(mint.isInitialized).toBe(true);
-    expect(mint.supply).toBe(3528493923671296n);
+function accountInfoFor(fixture: RawMintFixture) {
+  return {
+    data: Buffer.from(fixture.data, 'base64'),
+    executable: false,
+    lamports: 0,
+    owner: new PublicKey(fixture.owner),
+  };
+}
 
-    // All extensions should be null for legacy token
-    const ext = mint.extensions;
-    expect(ext.transferFeeConfig).toBeNull();
-    expect(ext.transferHook).toBeNull();
-    expect(ext.permanentDelegate).toBeNull();
-    expect(ext.confidentialTransferMint).toBeNull();
-    expect(ext.nonTransferable).toBeNull();
-    expect(ext.defaultAccountState).toBeNull();
-    expect(ext.mintCloseAuthority).toBeNull();
-    expect(ext.metadataPointer).toBeNull();
+/** Hermetic stand-in for a Connection backed by a raw fixture. */
+function fakeConnection(fixture: RawMintFixture): Connection {
+  return {
+    getAccountInfo: async () => accountInfoFor(fixture),
+  } as unknown as Connection;
+}
+
+const AUTHORITY = '2apBGMsS6ti9RyF5TwQTDswXBWskiJP2LD4cUEDqYJjk';
+
+describe('PYUSD (real Token-2022 mint, raw mainnet bytes)', () => {
+  const fixture = pyusdFixture as RawMintFixture;
+  const accountInfo = accountInfoFor(fixture);
+  const mint = unpackMint(new PublicKey(fixture.address), accountInfo, TOKEN_2022_PROGRAM_ID);
+
+  it('is a Token-2022 account with the expected extension set', () => {
+    expect(fixture.owner).toBe(TOKEN_2022_PROGRAM_ID.toBase58());
+    expect(accountInfo.data.length).toBe(866);
+    const types = getExtensionTypes(mint.tlvData);
+    // 1 TransferFeeConfig, 3 MintCloseAuthority, 4 ConfidentialTransferMint,
+    // 12 PermanentDelegate, 14 TransferHook, 16 ConfidentialTransferFeeConfig,
+    // 18 MetadataPointer, 19 TokenMetadata
+    expect(types).toEqual([3, 12, 1, 4, 16, 14, 18, 19]);
+  });
+
+  it('base layout matches @solana/spl-token unpackMint ground truth', async () => {
+    const decoded = await inspectMint(fakeConnection(fixture), fixture.address);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.address).toBe(fixture.address);
+    expect(decoded!.programId).toBe(TOKEN_2022_PROGRAM_ID.toBase58());
+    expect(decoded!.mintAuthority).toBe(mint.mintAuthority?.toBase58() ?? null);
+    expect(decoded!.supply).toBe(mint.supply);
+    expect(decoded!.decimals).toBe(mint.decimals);
+    expect(decoded!.isInitialized).toBe(mint.isInitialized);
+    expect(decoded!.freezeAuthority).toBe(mint.freezeAuthority?.toBase58() ?? null);
+    expect(decoded!.decimals).toBe(6);
+  });
+
+  it('transferFeeConfig matches spl-token getter and audit ground truth', () => {
+    const decoded = decodeTransferFeeConfig(mint.tlvData);
+    const gt = getTransferFeeConfig(mint);
+    expect(decoded).not.toBeNull();
+    expect(gt).not.toBeNull();
+
+    // Every field == spl-token getter
+    expect(decoded!.transferFeeConfigAuthority).toBe(gt!.transferFeeConfigAuthority.toBase58());
+    expect(decoded!.withdrawWithheldAuthority).toBe(gt!.withdrawWithheldAuthority.toBase58());
+    expect(decoded!.withheldAmount).toBe(gt!.withheldAmount);
+    expect(decoded!.olderTransferFee.epoch).toBe(gt!.olderTransferFee.epoch);
+    expect(decoded!.olderTransferFee.maximumFee).toBe(gt!.olderTransferFee.maximumFee);
+    expect(decoded!.olderTransferFee.transferFeeBasisPoints).toBe(gt!.olderTransferFee.transferFeeBasisPoints);
+    expect(decoded!.newerTransferFee.epoch).toBe(gt!.newerTransferFee.epoch);
+    expect(decoded!.newerTransferFee.maximumFee).toBe(gt!.newerTransferFee.maximumFee);
+    expect(decoded!.newerTransferFee.transferFeeBasisPoints).toBe(gt!.newerTransferFee.transferFeeBasisPoints);
+
+    // Audit ground truth — both fees present, never null
+    expect(decoded!.transferFeeConfigAuthority).toBe(AUTHORITY);
+    expect(decoded!.withdrawWithheldAuthority).toBe(AUTHORITY);
+    expect(decoded!.withheldAmount).toBe(0n);
+    expect(decoded!.olderTransferFee).toEqual({ epoch: 605n, maximumFee: 0n, transferFeeBasisPoints: 0 });
+    expect(decoded!.newerTransferFee).toEqual({ epoch: 605n, maximumFee: 0n, transferFeeBasisPoints: 0 });
+  });
+
+  it('transferHook matches spl-token getter and audit ground truth', () => {
+    const decoded = decodeTransferHook(mint.tlvData);
+    const gt = getTransferHook(mint);
+    expect(decoded).not.toBeNull();
+    expect(gt).not.toBeNull();
+
+    expect(decoded!.authority).toBe(gt!.authority.toBase58());
+    expect(decoded!.programId).toBe(gt!.programId.toBase58());
+    expect(decoded!.authority).toBe(AUTHORITY);
+    // System Program — real on-chain value, kept verbatim
+    expect(decoded!.programId).toBe('11111111111111111111111111111111');
+  });
+
+  it('permanentDelegate matches spl-token getter and audit ground truth', () => {
+    const decoded = decodePermanentDelegate(mint.tlvData);
+    const gt = getPermanentDelegate(mint);
+    expect(decoded).not.toBeNull();
+    expect(gt).not.toBeNull();
+    expect(decoded!.delegate).toBe(gt!.delegate.toBase58());
+    expect(decoded!.delegate).toBe(AUTHORITY);
+  });
+
+  it('mintCloseAuthority matches spl-token getter and audit ground truth', () => {
+    const decoded = decodeMintCloseAuthority(mint.tlvData);
+    const gt = getMintCloseAuthority(mint);
+    expect(decoded).not.toBeNull();
+    expect(gt).not.toBeNull();
+    expect(decoded!.closeAuthority).toBe(gt!.closeAuthority.toBase58());
+    expect(decoded!.closeAuthority).toBe(AUTHORITY);
+  });
+
+  it('metadataPointer matches spl-token getter and audit ground truth', () => {
+    const decoded = decodeMetadataPointer(mint.tlvData);
+    const gt = getMetadataPointerState(mint);
+    expect(decoded).not.toBeNull();
+    expect(gt).not.toBeNull();
+    expect(decoded!.authority).toBe(gt!.authority!.toBase58());
+    expect(decoded!.metadataAddress).toBe(gt!.metadataAddress!.toBase58());
+    expect(decoded!.authority).toBe(AUTHORITY);
+    expect(decoded!.metadataAddress).toBe(fixture.address);
+  });
+
+  it('interestBearing and groupPointer are null (PYUSD has neither)', () => {
+    expect(getInterestBearingMintConfigState(mint)).toBeNull();
+    expect(getGroupPointerState(mint)).toBeNull();
+    expect(decodeInterestBearingConfig(mint.tlvData)).toBeNull();
+    expect(decodeGroupPointer(mint.tlvData)).toBeNull();
+  });
+
+  it('confidentialTransferMint decodes with the flat POD layout', () => {
+    const decoded = decodeConfidentialTransferMint(mint.tlvData);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.authority).toBe(AUTHORITY);
+    expect(decoded!.autoApproveNewAccounts).toBe(false);
+    // all-zero OptionalNonZeroPubkey => null (NOT a phantom u32 prefix)
+    expect(decoded!.auditorElgamalPubkey).toBeNull();
+  });
+
+  it('confidentialTransferFeeConfig decodes with the real 129-byte POD layout', () => {
+    const decoded = decodeConfidentialTransferFeeConfig(mint.tlvData);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.authority).toBe(AUTHORITY);
+    expect(decoded!.harvestToMintEnabled).toBe(true);
+    // withheld_amount is a 64-byte ElGamal ciphertext (all zeros here)
+    expect(decoded!.withheldAmount).toBe(Buffer.alloc(64).toString('base64'));
+    expect(decoded!.withdrawWithheldAuthorityElgamalPubkey).not.toBeNull();
+  });
+
+  it('tokenMetadata matches @solana/spl-token-metadata unpack ground truth', () => {
+    const decoded = decodeTokenMetadata(mint.tlvData);
+    expect(decoded).not.toBeNull();
+
+    // Ground truth via the same decoder spl-token uses internally
+    const raw = getExtensionData(ExtensionType.TokenMetadata, mint.tlvData);
+    const meta = unpack(raw!);
+    expect(decoded!.updateAuthority).toBe(meta.updateAuthority?.toBase58() ?? null);
+    expect(decoded!.mint).toBe(meta.mint.toBase58());
+    expect(decoded!.name).toBe(meta.name);
+    expect(decoded!.symbol).toBe(meta.symbol);
+    expect(decoded!.uri).toBe(meta.uri);
+    expect(decoded!.additionalMetadata).toEqual(meta.additionalMetadata.map(([k, v]) => [k, v]));
+
+    // Audit ground truth
+    expect(decoded!.name).toBe('PayPal USD');
+    expect(decoded!.symbol).toBe('PYUSD');
+    expect(decoded!.uri).toBe('https://token-metadata.paxos.com/pyusd_metadata/prod/solana/pyusd_metadata.json');
+  });
+
+  it('inspectMint wires every extension for PYUSD', async () => {
+    const decoded = await inspectMint(fakeConnection(fixture), fixture.address);
+    const ext = decoded!.extensions;
+    expect(ext.transferFeeConfig!.newerTransferFee.transferFeeBasisPoints).toBe(0);
+    expect(ext.transferHook!.programId).toBe('11111111111111111111111111111111');
+    expect(ext.permanentDelegate!.delegate).toBe(AUTHORITY);
+    expect(ext.mintCloseAuthority!.closeAuthority).toBe(AUTHORITY);
+    expect(ext.metadataPointer!.metadataAddress).toBe(fixture.address);
+    expect(ext.confidentialTransferMint!.auditorElgamalPubkey).toBeNull();
+    expect(ext.confidentialTransferFeeConfig!.authority).toBe(AUTHORITY);
+    expect(ext.tokenMetadata!.symbol).toBe('PYUSD');
     expect(ext.interestBearingConfig).toBeNull();
     expect(ext.groupPointer).toBeNull();
     expect(ext.immutableOwner).toBeNull();
+    expect(ext.nonTransferable).toBeNull();
+    expect(ext.defaultAccountState).toBeNull();
     expect(ext.memoRequired).toBeNull();
     expect(ext.cpiGuard).toBeNull();
   });
+});
 
-  it('should decode Token-2022 mint with all extensions', () => {
-    const mint = asDecodedMint(fullExtensionsMint);
-    expect(mint.address).toBe('FULLextMintAddr1111111111111111111111111111111');
-    expect(mint.programId).toBe('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
+describe('legacy SPL mints (raw mainnet bytes, no extensions)', () => {
+  it('USDC: base layout matches unpackMint, every extension null', async () => {
+    const fixture = usdcFixture as RawMintFixture;
+    const accountInfo = accountInfoFor(fixture);
+    const mint = unpackMint(new PublicKey(fixture.address), accountInfo, TOKEN_PROGRAM_ID);
 
-    const ext = mint.extensions;
+    expect(accountInfo.data.length).toBe(82);
+    expect(fixture.owner).toBe(TOKEN_PROGRAM_ID.toBase58());
+    expect(mint.tlvData.length).toBe(0);
 
-    // Transfer fee config
-    expect(ext.transferFeeConfig).not.toBeNull();
-    expect(ext.transferFeeConfig!.transferFeeConfigAuthority).toBe('FeeAuthAddr111111111111111111111111111111');
-    expect(ext.transferFeeConfig!.withdrawWithheldAuthority).toBe('WithdrawAuth11111111111111111111111111111');
-    expect(ext.transferFeeConfig!.withheldAmount).toBe(5000000n);
-    expect(ext.transferFeeConfig!.olderTransferFee.transferFeeBasisPoints).toBe(100);
-    expect(ext.transferFeeConfig!.newerTransferFee!.transferFeeBasisPoints).toBe(50);
+    const decoded = await inspectMint(fakeConnection(fixture), fixture.address);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.programId).toBe(TOKEN_PROGRAM_ID.toBase58());
+    expect(decoded!.mintAuthority).toBe(mint.mintAuthority?.toBase58() ?? null);
+    expect(decoded!.freezeAuthority).toBe(mint.freezeAuthority?.toBase58() ?? null);
+    expect(decoded!.supply).toBe(mint.supply);
+    expect(decoded!.decimals).toBe(6);
 
-    // Transfer hook
-    expect(ext.transferHook).not.toBeNull();
-    expect(ext.transferHook!.authority).toBe('HookAuthAddr11111111111111111111111111111');
-    expect(ext.transferHook!.programId).toBe('HookProgAddr11111111111111111111111111111');
-
-    // Permanent delegate
-    expect(ext.permanentDelegate).not.toBeNull();
-    expect(ext.permanentDelegate!.delegate).toBe('PermDelAddr11111111111111111111111111111');
-
-    // Confidential transfers
-    expect(ext.confidentialTransferMint).not.toBeNull();
-    expect(ext.confidentialTransferMint!.autoApproveNewAccounts).toBe(true);
-
-    // Default account state
-    expect(ext.defaultAccountState).not.toBeNull();
-    expect(ext.defaultAccountState!.accountState).toBe(1);
-
-    // Close authority
-    expect(ext.mintCloseAuthority).not.toBeNull();
-    expect(ext.mintCloseAuthority!.closeAuthority).toBe('CloseAuth111111111111111111111111111111');
-
-    // Metadata pointer
-    expect(ext.metadataPointer).not.toBeNull();
-    expect(ext.metadataPointer!.metadataAddress).toBe('MetaAddr1111111111111111111111111111111');
-
-    // Interest bearing
-    expect(ext.interestBearingConfig).not.toBeNull();
-    expect(ext.interestBearingConfig!.currentRate).toBe(750);
-
-    // Group pointer
-    expect(ext.groupPointer).not.toBeNull();
-    expect(ext.groupPointer!.groupAddress).toBe('GrpAddr1111111111111111111111111111111');
-
-    // Marker extensions
-    expect(ext.immutableOwner!.enabled).toBe(true);
-    expect(ext.memoRequired!.enabled).toBe(true);
-    expect(ext.cpiGuard!.enabled).toBe(true);
+    for (const value of Object.values(decoded!.extensions)) {
+      expect(value).toBeNull();
+    }
   });
 
-  it('should decode non-transferable token mint', () => {
-    const mint = asDecodedMint(nonTransferableMint);
-    expect(mint.extensions.nonTransferable!.enabled).toBe(true);
-    expect(mint.extensions.immutableOwner!.enabled).toBe(true);
-    expect(mint.extensions.transferFeeConfig).toBeNull();
-    expect(mint.extensions.transferHook).toBeNull();
-    expect(mint.extensions.permanentDelegate).toBeNull();
-    expect(mint.extensions.memoRequired).toBeNull();
+  it('USDT: base layout matches unpackMint, every extension null', async () => {
+    const fixture = usdtFixture as RawMintFixture;
+    const accountInfo = accountInfoFor(fixture);
+    const mint = unpackMint(new PublicKey(fixture.address), accountInfo, TOKEN_PROGRAM_ID);
+
+    expect(accountInfo.data.length).toBe(82);
+    expect(fixture.owner).toBe(TOKEN_PROGRAM_ID.toBase58());
+    expect(mint.tlvData.length).toBe(0);
+
+    const decoded = await inspectMint(fakeConnection(fixture), fixture.address);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.programId).toBe(TOKEN_PROGRAM_ID.toBase58());
+    expect(decoded!.mintAuthority).toBe(mint.mintAuthority?.toBase58() ?? null);
+    expect(decoded!.freezeAuthority).toBe(mint.freezeAuthority?.toBase58() ?? null);
+    expect(decoded!.supply).toBe(mint.supply);
+    expect(decoded!.decimals).toBe(6);
+
+    for (const value of Object.values(decoded!.extensions)) {
+      expect(value).toBeNull();
+    }
   });
 });
 
-describe('decodeTransferFeeConfig (TLV binary decoding)', () => {
-  /**
-   * Build a TLV buffer for TransferFeeConfig.
-   *
-   * Format (per @solana/spl-token):
-   *   2 bytes: TYPE (UInt16LE)
-   *   2 bytes: LENGTH (UInt16LE)
-   *   N bytes: VALUE (extension data)
-   */
-  function buildTlvBuffer(extType: number, valueData: Buffer): Buffer {
+describe('POD layout unit tests (flat 32-byte OptionalNonZeroPubkey, NO u32 prefix)', () => {
+  const AUTHORITY_BYTES = new PublicKey(AUTHORITY).toBuffer();
+
+  function wrapTlv(extType: number, valueData: Buffer): Buffer {
     const header = Buffer.alloc(4);
     header.writeUInt16LE(extType, 0);
     header.writeUInt16LE(valueData.length, 2);
     return Buffer.concat([header, valueData]);
   }
 
-  /**
-   * Build a short TransferFeeConfig extension data buffer (108 bytes)
-   * that has only ONE TransferFee (like PYUSD on mainnet).
-   *
-   * Layout:
-   *   [0..3]   u32 option    — transferFeeConfigAuthority present flag (0 = null)
-   *   [4..35]  Pubkey (32B)  — ignored when option=0
-   *   [36..39] u32 option    — withdrawWithheldAuthority present flag (0 = null)
-   *   [40..71] Pubkey (32B)  — ignored when option=0
-   *   [72..79] u64 LE        — withheldAmount
-   *   [80..97] TransferFee   — olderTransferFee (8+8+2 = 18 bytes)
-   *   [98..107] remaining    — only 10 bytes, not enough for another TransferFee
-   */
-  function buildShortTransferFeeConfigData(): Buffer {
-    const buf = Buffer.alloc(108);
-    let off = 0;
-
-    // transferFeeConfigAuthority: option = 0 (null) + 32 bytes padding
-    buf.writeUInt32LE(0, off);
-    off += 36;
-
-    // withdrawWithheldAuthority: option = 0 (null) + 32 bytes padding
-    buf.writeUInt32LE(0, off);
-    off += 36;
-
-    // withheldAmount = 1_000_000n
-    buf.writeBigUInt64LE(1_000_000n, off);
-    off += 8;
-
-    // olderTransferFee: epoch=0n, maxFee=100_000_000n, basisPoints=100
-    buf.writeBigUInt64LE(0n, off);           // epoch
-    buf.writeBigUInt64LE(100_000_000n, off + 8); // maximumFee
-    buf.writeUInt16LE(100, off + 16);         // transferFeeBasisPoints
-    off += 18;
-
-    // Remaining 10 bytes are left as zeros — not enough for newerTransferFee
+  function fee(epoch: bigint, maximumFee: bigint, bps: number): Buffer {
+    const buf = Buffer.alloc(18);
+    buf.writeBigUInt64LE(epoch, 0);
+    buf.writeBigUInt64LE(maximumFee, 8);
+    buf.writeUInt16LE(bps, 16);
     return buf;
   }
 
-  it('should return newerTransferFee=null when data is short (PYUSD-style, 108 bytes)', () => {
-    const valueData = buildShortTransferFeeConfigData();
-    const tlv = buildTlvBuffer(1 /* TransferFeeConfig */, valueData);
+  it('TransferFeeConfig: flat pubkeys, zero = None, both fees present', () => {
+    // Fixed 108 bytes: 32 + 32 + 8 + 18 + 18
+    const valueData = Buffer.concat([
+      AUTHORITY_BYTES, // transferFeeConfigAuthority present
+      Buffer.alloc(32), // withdrawWithheldAuthority = None (all-zero)
+      (() => { const b = Buffer.alloc(8); b.writeBigUInt64LE(1_000_000n, 0); return b; })(), // withheldAmount
+      fee(0n, 100n, 10), // olderTransferFee
+      fee(1n, 200n, 20), // newerTransferFee
+    ]);
+    expect(valueData.length).toBe(108);
 
-    const result = decodeTransferFeeConfig(tlv);
-
+    const result = decodeTransferFeeConfig(wrapTlv(1, valueData));
     expect(result).not.toBeNull();
-    expect(result!.transferFeeConfigAuthority).toBeNull();
+    expect(result!.transferFeeConfigAuthority).toBe(AUTHORITY);
     expect(result!.withdrawWithheldAuthority).toBeNull();
     expect(result!.withheldAmount).toBe(1_000_000n);
-    expect(result!.olderTransferFee.epoch).toBe(0n);
-    expect(result!.olderTransferFee.maximumFee).toBe(100_000_000n);
-    expect(result!.olderTransferFee.transferFeeBasisPoints).toBe(100);
-    // newerTransferFee should be null — not enough bytes
-    expect(result!.newerTransferFee).toBeNull();
+    expect(result!.olderTransferFee).toEqual({ epoch: 0n, maximumFee: 100n, transferFeeBasisPoints: 10 });
+    // Both fees are always decoded — never null
+    expect(result!.newerTransferFee).toEqual({ epoch: 1n, maximumFee: 200n, transferFeeBasisPoints: 20 });
   });
 
-  it('should return both fees when data is full (116+ bytes)', () => {
-    // Build a full TransferFeeConfig extension data buffer (116 bytes)
-    const buf = Buffer.alloc(116);
-    let off = 0;
+  it('TransferFeeConfig: None case — all-zero authorities decode as null', () => {
+    const valueData = Buffer.concat([
+      Buffer.alloc(32), // authority = None
+      Buffer.alloc(32), // withdraw authority = None
+      (() => { const b = Buffer.alloc(8); b.writeBigUInt64LE(0n, 0); return b; })(),
+      fee(0n, 0n, 0),
+      fee(0n, 0n, 0),
+    ]);
 
-    // transferFeeConfigAuthority: option = 0 (null)
-    buf.writeUInt32LE(0, off);
-    off += 36;
-
-    // withdrawWithheldAuthority: option = 0 (null)
-    buf.writeUInt32LE(0, off);
-    off += 36;
-
-    // withheldAmount = 2_000_000n
-    buf.writeBigUInt64LE(2_000_000n, off);
-    off += 8;
-
-    // olderTransferFee: epoch=0n, maxFee=50_000_000n, basisPoints=50
-    buf.writeBigUInt64LE(0n, off);
-    buf.writeBigUInt64LE(50_000_000n, off + 8);
-    buf.writeUInt16LE(50, off + 16);
-    off += 18;
-
-    // newerTransferFee: epoch=1n, maxFee=25_000_000n, basisPoints=25
-    buf.writeBigUInt64LE(1n, off);
-    buf.writeBigUInt64LE(25_000_000n, off + 8);
-    buf.writeUInt16LE(25, off + 16);
-
-    const tlv = buildTlvBuffer(1 /* TransferFeeConfig */, buf);
-
-    const result = decodeTransferFeeConfig(tlv);
-
+    const result = decodeTransferFeeConfig(wrapTlv(1, valueData));
     expect(result).not.toBeNull();
     expect(result!.transferFeeConfigAuthority).toBeNull();
     expect(result!.withdrawWithheldAuthority).toBeNull();
-    expect(result!.withheldAmount).toBe(2_000_000n);
-    // olderTransferFee
-    expect(result!.olderTransferFee.epoch).toBe(0n);
-    expect(result!.olderTransferFee.maximumFee).toBe(50_000_000n);
-    expect(result!.olderTransferFee.transferFeeBasisPoints).toBe(50);
-    // newerTransferFee is present
-    expect(result!.newerTransferFee).not.toBeNull();
-    expect(result!.newerTransferFee!.epoch).toBe(1n);
-    expect(result!.newerTransferFee!.maximumFee).toBe(25_000_000n);
-    expect(result!.newerTransferFee!.transferFeeBasisPoints).toBe(25);
+    expect(result!.newerTransferFee.transferFeeBasisPoints).toBe(0);
+  });
+
+  it('no phantom u32 prefix: a flat 32-byte pubkey decodes to the right address', () => {
+    // If a decoder still expected a u32 option prefix, the first 4 pubkey
+    // bytes would be swallowed and the address would be garbage.
+    const valueData = Buffer.concat([
+      AUTHORITY_BYTES,
+      Buffer.alloc(32),
+      (() => { const b = Buffer.alloc(8); b.writeBigUInt64LE(0n, 0); return b; })(),
+      fee(0n, 0n, 0),
+      fee(0n, 0n, 0),
+    ]);
+    const result = decodeTransferFeeConfig(wrapTlv(1, valueData));
+    expect(result!.transferFeeConfigAuthority).toBe(AUTHORITY);
   });
 });

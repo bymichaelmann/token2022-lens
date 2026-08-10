@@ -3,3 +3,11 @@ dist/
 coverage/
 *.tsbuildinfo
 .cache/
+build/
+out/
+target/
+artifacts/
+cache/
+__pycache__/
+.env
+*.log

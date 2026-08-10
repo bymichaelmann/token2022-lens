@@ -15,6 +15,7 @@ export type {
   TransferHook,
   PermanentDelegate,
   ConfidentialTransferMint,
+  ConfidentialTransferFeeConfig,
   ConfidentialTransferAccount,
   NonTransferable,
   DefaultAccountState,
@@ -22,6 +23,7 @@ export type {
   MetadataPointer,
   InterestBearingConfig,
   GroupPointer,
+  TokenMetadata,
   ImmutableOwner,
   MemoRequired,
   CpiGuardMint,
@@ -40,6 +42,8 @@ export { decodeTransferFeeConfig } from './extensions/transferFee';
 export { decodeTransferHook } from './extensions/transferHook';
 export { decodePermanentDelegate } from './extensions/permanentDelegate';
 export { decodeConfidentialTransferMint, decodeConfidentialTransferAccount } from './extensions/confidentialTransfer';
+export { decodeConfidentialTransferFeeConfig } from './extensions/confidentialTransferFeeConfig';
+export { decodeTokenMetadata } from './extensions/tokenMetadata';
 export { decodeNonTransferable, decodeNonTransferableAccount } from './extensions/nonTransferable';
 export { decodeDefaultAccountState } from './extensions/defaultAccountState';
 export { decodeMintCloseAuthority } from './extensions/mintCloseAuthority';
@@ -54,4 +58,4 @@ export { decodeTransferFeeAmount } from './extensions/transferFeeAmount';
 // ─── Utils ────────────────────────────────────────────────────────
 export { createConnection, safeFetch } from '../utils/connection';
 export { fetchTokenMetadata } from '../utils/metadata';
-export type { TokenMetadata } from '../utils/metadata';
+export type { MetaplexTokenMetadata } from '../utils/metadata';

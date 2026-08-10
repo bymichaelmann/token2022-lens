@@ -35,12 +35,14 @@ export interface MintExtensions {
   transferHook: TransferHook | null;
   permanentDelegate: PermanentDelegate | null;
   confidentialTransferMint: ConfidentialTransferMint | null;
+  confidentialTransferFeeConfig: ConfidentialTransferFeeConfig | null;
   nonTransferable: NonTransferable | null;
   defaultAccountState: DefaultAccountState | null;
   mintCloseAuthority: MintCloseAuthority | null;
   metadataPointer: MetadataPointer | null;
   interestBearingConfig: InterestBearingConfig | null;
   groupPointer: GroupPointer | null;
+  tokenMetadata: TokenMetadata | null;
   immutableOwner: ImmutableOwner | null;
   memoRequired: MemoRequired | null;
   cpiGuard: CpiGuardMint | null;
@@ -51,7 +53,7 @@ export interface TransferFeeConfig {
   withdrawWithheldAuthority: string | null;
   withheldAmount: bigint;
   olderTransferFee: TransferFee;
-  newerTransferFee: TransferFee | null;
+  newerTransferFee: TransferFee;
 }
 
 export interface TransferFee {
@@ -97,12 +99,33 @@ export interface InterestBearingConfig {
   rateAuthority: string | null;
   initializationTimestamp: bigint;
   preUpdateAverageRate: number;
+  lastUpdateTimestamp: bigint;
   currentRate: number;
 }
 
 export interface GroupPointer {
   authority: string | null;
   groupAddress: string | null;
+}
+
+export interface ConfidentialTransferFeeConfig {
+  /** OptionalNonZeroPubkey — zero bytes mean None */
+  authority: string | null;
+  /** 32-byte ElGamal public key of the withdraw-withheld authority (base58-encoded bytes) */
+  withdrawWithheldAuthorityElgamalPubkey: string | null;
+  /** Whether harvested fees are credited to the mint instead of a withdraw account */
+  harvestToMintEnabled: boolean;
+  /** 64-byte ElGamal ciphertext of the withheld amount (base64) */
+  withheldAmount: string;
+}
+
+export interface TokenMetadata {
+  updateAuthority: string | null;
+  mint: string;
+  name: string;
+  symbol: string;
+  uri: string;
+  additionalMetadata: Array<[string, string]>;
 }
 
 export interface ImmutableOwner {

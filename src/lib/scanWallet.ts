@@ -66,10 +66,9 @@ export async function scanWallet(
       if (!name && !symbol) {
         try {
           const mintInfo = await inspectMint(connection, decoded.mint);
-          if (mintInfo) {
-            // Check metadataPointer for on-chain metadata
-            // Full TokenMetadata decoding would require additional parsing
-            // For now, we still rely on Metaplex as LEGACY fallback
+          if (mintInfo?.extensions.tokenMetadata) {
+            name = mintInfo.extensions.tokenMetadata.name || null;
+            symbol = mintInfo.extensions.tokenMetadata.symbol || null;
           }
         } catch {
           // Silent

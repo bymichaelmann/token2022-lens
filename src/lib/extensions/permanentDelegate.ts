@@ -1,21 +1,21 @@
 import { PublicKey } from '@solana/web3.js';
-import { ExtensionType, getExtensionData } from '@solana/spl-token';
+import { getPermanentDelegate } from '@solana/spl-token';
 import type { PermanentDelegate } from '../types';
 
 /**
  * Decode PermanentDelegate extension data from a mint's TLV buffer.
  *
- * Layout:
- *   - delegate (optional): u32 option + Pubkey (32)
+ * Token-2022 stores this extension as a 32-byte POD struct:
+ *   - delegate: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *
+ * No Borsh-style u32 presence prefix. Decoding is delegated to
+ * @solana/spl-token's getPermanentDelegate.
  */
 export function decodePermanentDelegate(tlvData: Buffer): PermanentDelegate | null {
-  const data = getExtensionData(ExtensionType.PermanentDelegate, tlvData);
-  if (!data) return null;
+  const delegate = getPermanentDelegate({ tlvData } as any);
+  if (!delegate) return null;
 
-  const option = data.readUInt32LE(0);
-  const delegate = option !== 0
-    ? new PublicKey(data.subarray(4, 36)).toBase58()
-    : null;
-
-  return { delegate };
+  return {
+    delegate: delegate.delegate.equals(PublicKey.default) ? null : delegate.delegate.toBase58(),
+  };
 }

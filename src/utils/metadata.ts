@@ -11,7 +11,7 @@ const TOKEN_METADATA_PROGRAM_ID = new PublicKey(
 /**
  * Human-readable token metadata (name, symbol, URI).
  */
-export interface TokenMetadata {
+export interface MetaplexTokenMetadata {
   name: string;
   symbol: string;
   uri?: string;
@@ -43,7 +43,7 @@ function readBorshString(data: Buffer, offset: number): { value: string; newOffs
 export async function fetchTokenMetadata(
   connection: Connection,
   mint: PublicKey,
-): Promise<TokenMetadata | null> {
+): Promise<MetaplexTokenMetadata | null> {
   try {
     // Derive the Metadata PDA: ["metadata", TOKEN_METADATA_PROGRAM_ID, mint]
     const [metadataPDA] = PublicKey.findProgramAddressSync(

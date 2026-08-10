@@ -1,10 +1,11 @@
 /**
- * Snapshot script — fetches golden corpus fixtures from Solana mainnet.
+ * Snapshot script — fetches raw mainnet account data as hermetic fixtures.
  *
  * Usage: npx tsx scripts/snapshot.ts
  *
- * Fetches real Token-2022 mints and accounts, saves them as JSON fixtures
- * for use in hermetic tests.
+ * Fetches the RAW account data (base64 of account.data[0]) for a curated list
+ * of real mainnet mints and saves them as { address, owner, data } JSON
+ * fixtures. Tests then decode these raw bytes locally (no network at test time).
  *
  * Environment: SOLANA_RPC_URL (optional, defaults to public mainnet)
  */
@@ -12,41 +13,38 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { Connection, PublicKey } from '@solana/web3.js';
-import { TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { createConnection, safeFetch } from '../src/utils/connection';
-import { inspectMint } from '../src/lib/inspectMint';
-import { inspectAccount } from '../src/lib/inspectAccount';
 
 const FIXTURES_DIR = path.resolve(__dirname, '..', 'fixtures');
 
 interface FixtureEntry {
   name: string;
-  type: 'mint' | 'account';
   address: string;
+  owner: PublicKey;
   description: string;
 }
 
-// Known Token-2022 mints on mainnet with various extensions
+// Curated real mainnet accounts (raw bytes are committed and tested hermetically)
 const FIXTURES: FixtureEntry[] = [
   {
+    name: 'pyusd_mint',
+    address: '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo',
+    owner: TOKEN_2022_PROGRAM_ID,
+    description: 'PYUSD (Token-2022: transfer fee, close authority, confidential transfer, permanent delegate, transfer hook, confidential transfer fee, metadata pointer, token metadata)',
+  },
+  {
     name: 'usdc_mint',
-    type: 'mint',
     address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-    description: 'USD Coin (legacy SPL token, no extensions)',
+    owner: TOKEN_PROGRAM_ID,
+    description: 'USDC (legacy SPL Token program, no extensions — control)',
   },
   {
-    name: 'wrapped_sol_mint',
-    type: 'mint',
-    address: 'So11111111111111111111111111111111111111112',
-    description: 'Wrapped SOL (legacy SPL token, no extensions)',
+    name: 'usdt_mint',
+    address: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+    owner: TOKEN_PROGRAM_ID,
+    description: 'USDT (legacy SPL Token program, no extensions — control)',
   },
-  {
-    name: 'srnd_mint',
-    type: 'mint',
-    address: 'SrndkHhR7Gc2BkQtHcnbCgN3PqZx7w5u5JLkXR1N7KS',
-    description: 'SmarDex Token (Token-2022, may have extensions)',
-  },
-  // Add more known Token-2022 mints as they are discovered
 ];
 
 async function main() {
@@ -63,34 +61,27 @@ async function main() {
     console.log(`  → Fetching ${fixture.name} (${fixture.address})...`);
 
     try {
-      let data: unknown;
+      const accountInfo = await safeFetch(() =>
+        connection.getAccountInfo(new PublicKey(fixture.address)),
+      );
 
-      if (fixture.type === 'mint') {
-        data = await safeFetch(() => inspectMint(connection, fixture.address));
-      } else {
-        data = await safeFetch(() => inspectAccount(connection, fixture.address));
-      }
-
-      if (!data) {
+      if (!accountInfo) {
         console.error(`  ⚠  ${fixture.name}: not found`);
         continue;
       }
 
-      // Serialize bigints as strings
-      const serialized = JSON.stringify(
+      const data = Buffer.from(accountInfo.data).toString('base64');
+
+      const fixtureJson = {
+        address: fixture.address,
+        owner: accountInfo.owner.toBase58(),
         data,
-        (_key, value) => {
-          if (typeof value === 'bigint') {
-            return value.toString();
-          }
-          return value;
-        },
-        2,
-      );
+        description: fixture.description,
+      };
 
       const filePath = path.join(FIXTURES_DIR, `${fixture.name}.json`);
-      fs.writeFileSync(filePath, serialized, 'utf-8');
-      console.log(`  ✅ Saved to ${filePath}`);
+      fs.writeFileSync(filePath, JSON.stringify(fixtureJson, null, 2), 'utf-8');
+      console.log(`  ✅ Saved ${accountInfo.data.length} bytes to ${filePath}`);
     } catch (err: unknown) {
       const error = err as Error;
       console.error(`  ❌ ${fixture.name}: ${error.message}`);

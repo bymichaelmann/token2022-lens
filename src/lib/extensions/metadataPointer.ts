@@ -1,32 +1,23 @@
-import { PublicKey } from '@solana/web3.js';
-import { ExtensionType, getExtensionData } from '@solana/spl-token';
+import { getMetadataPointerState } from '@solana/spl-token';
 import type { MetadataPointer } from '../types';
 
 /**
  * Decode MetadataPointer extension data from a mint's TLV buffer.
  *
- * Layout:
- *   - authority (optional): u32 option + Pubkey (32)
- *   - metadataAddress (optional): u32 option + Pubkey (32)
+ * Token-2022 stores this extension as a fixed 64-byte POD struct:
+ *   - authority: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *   - metadataAddress: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *
+ * No Borsh-style u32 presence prefix. Decoding is delegated to
+ * @solana/spl-token's getMetadataPointerState, which already maps
+ * zero keys to null.
  */
 export function decodeMetadataPointer(tlvData: Buffer): MetadataPointer | null {
-  const data = getExtensionData(ExtensionType.MetadataPointer, tlvData);
-  if (!data) return null;
+  const state = getMetadataPointerState({ tlvData } as any);
+  if (!state) return null;
 
-  let offset = 0;
-
-  const authOption = data.readUInt32LE(offset);
-  offset += 4;
-  const authority = authOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
-    : null;
-  offset += 32;
-
-  const addrOption = data.readUInt32LE(offset);
-  offset += 4;
-  const metadataAddress = addrOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
-    : null;
-
-  return { authority, metadataAddress };
+  return {
+    authority: state.authority ? state.authority.toBase58() : null,
+    metadataAddress: state.metadataAddress ? state.metadataAddress.toBase58() : null,
+  };
 }

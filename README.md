@@ -19,13 +19,18 @@ original SPL Token program and silently misreads Token-2022 mints.
 
 **token2022-lens** is a library-first toolkit that:
 
-- **Correctly decodes** every Token-2022 extension type from raw on-chain data
+- **Correctly decodes** Token-2022 extension data from raw on-chain bytes using
+  the POD layouts the program actually stores (no Borsh-style u32 option
+  prefixes — an OptionalNonZeroPubkey is 32 flat bytes, all-zero means None)
+- **Is verified against @solana/spl-token** — every decoder matches the
+  corresponding spl-token getter on real mainnet data (PYUSD, USDC, USDT)
 - **Assesses risk** using a rule-based engine — mint authority, permanent
   delegates, transfer hooks, and other red flags
 - **Is fully typed** — TypeScript interfaces for every extension
 - **Ships as both a library and a CLI** — `npm install token2022-lens` for
   programmatic use, or `npx lens` from the terminal
-- **Is tested against a golden corpus** of real mainnet fixtures
+- **Is tested against raw mainnet fixtures** — base64 account data committed to
+  the repo, decoded hermetically (no network calls at test time)
 
 Built as open-source (MIT) by Michael Mann.
 
@@ -111,6 +116,33 @@ import type {
 Fetches and decodes a Token-2022 or legacy SPL Token mint. Returns a
 `DecodedMint` with all extensions decoded, or `null` if not found.
 
+### Supported extensions
+
+Mint-side (Token-2022):
+
+| Extension | Type | Notes |
+|-----------|------|-------|
+| TransferFeeConfig | 1 | fixed 108-byte POD; both fees always decoded |
+| MintCloseAuthority | 3 | |
+| ConfidentialTransferMint | 4 | manual POD decode (no getter in spl-token 0.4.x) |
+| DefaultAccountState | 6 | |
+| NonTransferable | 9 | marker |
+| InterestBearingConfig | 10 | incl. lastUpdateTimestamp |
+| PermanentDelegate | 12 | |
+| TransferHook | 14 | programId kept verbatim (System Program is valid) |
+| MetadataPointer | 18 | |
+| TokenMetadata | 19 | variable-length, unpacked via @solana/spl-token-metadata |
+| GroupPointer | 20 | |
+| ImmutableOwner / MemoTransfer / CpiGuard | 7 / 8 / 11 | markers |
+| ConfidentialTransferFeeConfig | 16 | manual POD decode (129 bytes; not in spl-token 0.4.x enum) |
+
+Account-side: TransferFeeAmount (2), ConfidentialTransferAccount (5),
+NonTransferableAccount (13), ImmutableOwner, MemoTransfer, CpiGuard.
+
+Extensions without a decoder: TransferHookAccount (15), TokenGroup (21),
+TokenGroupMember (23), GroupMemberPointer (22), ScaledUiAmountConfig (25),
+PausableConfig (26).
+
 ### `inspectAccount(connection, address)`
 
 Fetches and decodes a Token-2022 or legacy token account. Returns a
@@ -146,15 +178,17 @@ timeouts.
 
 ## 🧪 Fixtures
 
-The `fixtures/` directory contains a golden corpus of decoded mint and account
-data for hermetic testing:
+The `fixtures/` directory contains **raw mainnet account data** (base64 of
+`account.data[0]`) committed as hermetic test fixtures. Tests decode these
+bytes locally with the same `unpackMint` + extension getters used by
+@solana/spl-token — no network access is needed at test time.
 
 | File | Description |
 |------|-------------|
-| `usdc_mint.json` | USDC (legacy SPL, no extensions) |
-| `token2022_full_extensions.json` | Synthetic Token-2022 mint with ALL extensions |
-| `token2022_non_transferable.json` | Non-transferable + immutable owner |
-| `token2022_simple_account.json` | Simple Token-2022 account |
+| `pyusd_mint.json` | PYUSD — real Token-2022 mint (transfer fee, close authority, confidential transfer, permanent delegate, transfer hook, confidential transfer fee, metadata pointer, token metadata) |
+| `usdc_mint.json` | USDC — legacy SPL token, no extensions (control) |
+| `usdt_mint.json` | USDT — legacy SPL token, no extensions (control) |
+| `token2022_simple_account.json` | Simple Token-2022 token account |
 
 To refresh fixtures from mainnet:
 
@@ -181,6 +215,8 @@ token2022-lens/
 │   │       ├── transferHook.ts
 │   │       ├── permanentDelegate.ts
 │   │       ├── confidentialTransfer.ts
+│   │       ├── confidentialTransferFeeConfig.ts
+│   │       ├── tokenMetadata.ts
 │   │       ├── nonTransferable.ts
 │   │       ├── defaultAccountState.ts
 │   │       ├── mintCloseAuthority.ts

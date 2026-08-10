@@ -11,6 +11,8 @@ import { decodeMintCloseAuthority } from './extensions/mintCloseAuthority';
 import { decodeMetadataPointer } from './extensions/metadataPointer';
 import { decodeInterestBearingConfig } from './extensions/interestBearing';
 import { decodeGroupPointer } from './extensions/groupPointer';
+import { decodeConfidentialTransferFeeConfig } from './extensions/confidentialTransferFeeConfig';
+import { decodeTokenMetadata } from './extensions/tokenMetadata';
 import { decodeImmutableOwner } from './extensions/immutableOwner';
 import { decodeMemoRequired } from './extensions/memoRequired';
 import { decodeCpiGuardMint } from './extensions/cpiGuard';
@@ -55,12 +57,14 @@ export async function inspectMint(
     transferHook: isToken2022 ? decodeTransferHook(rawMint.tlvData) : null,
     permanentDelegate: isToken2022 ? decodePermanentDelegate(rawMint.tlvData) : null,
     confidentialTransferMint: isToken2022 ? decodeConfidentialTransferMint(rawMint.tlvData) : null,
+    confidentialTransferFeeConfig: isToken2022 ? decodeConfidentialTransferFeeConfig(rawMint.tlvData) : null,
     nonTransferable: isToken2022 ? decodeNonTransferable(rawMint.tlvData) : null,
     defaultAccountState: isToken2022 ? decodeDefaultAccountState(rawMint.tlvData) : null,
     mintCloseAuthority: isToken2022 ? decodeMintCloseAuthority(rawMint.tlvData) : null,
     metadataPointer: isToken2022 ? decodeMetadataPointer(rawMint.tlvData) : null,
     interestBearingConfig: isToken2022 ? decodeInterestBearingConfig(rawMint.tlvData) : null,
     groupPointer: isToken2022 ? decodeGroupPointer(rawMint.tlvData) : null,
+    tokenMetadata: isToken2022 ? decodeTokenMetadata(rawMint.tlvData) : null,
     immutableOwner: isToken2022 ? decodeImmutableOwner(rawMint.tlvData) : null,
     memoRequired: isToken2022 ? decodeMemoRequired(rawMint.tlvData) : null,
     cpiGuard: isToken2022 ? decodeCpiGuardMint(rawMint.tlvData) : null,

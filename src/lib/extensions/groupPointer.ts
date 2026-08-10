@@ -1,32 +1,23 @@
-import { PublicKey } from '@solana/web3.js';
-import { ExtensionType, getExtensionData } from '@solana/spl-token';
+import { getGroupPointerState } from '@solana/spl-token';
 import type { GroupPointer } from '../types';
 
 /**
  * Decode GroupPointer extension data from a mint's TLV buffer.
  *
- * Layout:
- *   - authority (optional): u32 option + Pubkey (32)
- *   - groupAddress (optional): u32 option + Pubkey (32)
+ * Token-2022 stores this extension as a fixed 64-byte POD struct:
+ *   - authority: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *   - groupAddress: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *
+ * No Borsh-style u32 presence prefix. Decoding is delegated to
+ * @solana/spl-token's getGroupPointerState, which already maps
+ * zero keys to null.
  */
 export function decodeGroupPointer(tlvData: Buffer): GroupPointer | null {
-  const data = getExtensionData(ExtensionType.GroupPointer, tlvData);
-  if (!data) return null;
+  const state = getGroupPointerState({ tlvData } as any);
+  if (!state) return null;
 
-  let offset = 0;
-
-  const authOption = data.readUInt32LE(offset);
-  offset += 4;
-  const authority = authOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
-    : null;
-  offset += 32;
-
-  const addrOption = data.readUInt32LE(offset);
-  offset += 4;
-  const groupAddress = addrOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
-    : null;
-
-  return { authority, groupAddress };
+  return {
+    authority: state.authority ? state.authority.toBase58() : null,
+    groupAddress: state.groupAddress ? state.groupAddress.toBase58() : null,
+  };
 }

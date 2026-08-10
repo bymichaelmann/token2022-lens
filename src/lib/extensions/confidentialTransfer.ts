@@ -5,22 +5,25 @@ import type { ConfidentialTransferMint, ConfidentialTransferAccount } from '../t
 /**
  * Decode ConfidentialTransferMint extension data from a mint's TLV buffer.
  *
- * Layout:
- *   - authority (optional): u32 option + Pubkey (32)
+ * Token-2022 stores this extension as a fixed 65-byte POD struct:
+ *   - authority: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
  *   - autoApproveNewAccounts: bool (1 byte)
- *   - auditorElgamalPubkey (optional): u32 option + Pubkey (32)
+ *   - auditorElgamalPubkey: OptionalNonZeroPubkey (32 flat bytes, all-zero = None)
+ *
+ * NOTE: there is NO Borsh-style u32 presence prefix. @solana/spl-token 0.4.x
+ * does not export a getter for this extension, so it is parsed manually
+ * using the POD layout above.
  */
 export function decodeConfidentialTransferMint(tlvData: Buffer): ConfidentialTransferMint | null {
   const data = getExtensionData(ExtensionType.ConfidentialTransferMint, tlvData);
-  if (!data) return null;
+  if (!data || data.length < 65) return null;
 
   let offset = 0;
 
-  // authority (optional)
-  const authOption = data.readUInt32LE(offset);
-  offset += 4;
-  const authority = authOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
+  // authority: 32 flat bytes, all-zero = None
+  const authorityBytes = data.subarray(offset, offset + 32);
+  const authority = authorityBytes.some((b) => b !== 0)
+    ? new PublicKey(authorityBytes).toBase58()
     : null;
   offset += 32;
 
@@ -28,11 +31,10 @@ export function decodeConfidentialTransferMint(tlvData: Buffer): ConfidentialTra
   const autoApproveNewAccounts = data.readUInt8(offset) !== 0;
   offset += 1;
 
-  // auditorElgamalPubkey (optional)
-  const audOption = data.readUInt32LE(offset);
-  offset += 4;
-  const auditorElgamalPubkey = audOption !== 0
-    ? new PublicKey(data.subarray(offset, offset + 32)).toBase58()
+  // auditorElgamalPubkey: 32 flat bytes, all-zero = None
+  const auditorBytes = data.subarray(offset, offset + 32);
+  const auditorElgamalPubkey = auditorBytes.some((b) => b !== 0)
+    ? new PublicKey(auditorBytes).toBase58()
     : null;
 
   return {
