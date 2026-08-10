@@ -335,4 +335,62 @@ describe('POD layout unit tests (flat 32-byte OptionalNonZeroPubkey, NO u32 pref
     const result = decodeTransferFeeConfig(wrapTlv(1, valueData));
     expect(result!.transferFeeConfigAuthority).toBe(AUTHORITY);
   });
+
+  it('interestBearingConfig decodes the present branch (52-byte POD layout)', () => {
+    // Fixed 52 bytes: 32 (rateAuthority) + 8 (i64) + 2 (i16) + 8 (i64) + 2 (i16)
+    const valueData = Buffer.concat([
+      AUTHORITY_BYTES, // rateAuthority present
+      (() => { const b = Buffer.alloc(8); b.writeBigInt64LE(1699999999n, 0); return b; })(), // initializationTimestamp
+      (() => { const b = Buffer.alloc(2); b.writeInt16LE(1250, 0); return b; })(), // preUpdateAverageRate
+      (() => { const b = Buffer.alloc(8); b.writeBigInt64LE(1700000100n, 0); return b; })(), // lastUpdateTimestamp
+      (() => { const b = Buffer.alloc(2); b.writeInt16LE(1234, 0); return b; })(), // currentRate
+    ]);
+    expect(valueData.length).toBe(52);
+
+    const tlv = wrapTlv(ExtensionType.InterestBearingConfig, valueData);
+    const result = decodeInterestBearingConfig(tlv);
+    const gt = getInterestBearingMintConfigState({ tlvData: tlv } as any);
+    expect(result).not.toBeNull();
+    expect(gt).not.toBeNull();
+
+    // Every field == spl-token getter
+    expect(result!.rateAuthority).toBe(gt!.rateAuthority!.toBase58());
+    expect(result!.initializationTimestamp).toBe(gt!.initializationTimestamp);
+    expect(result!.preUpdateAverageRate).toBe(gt!.preUpdateAverageRate);
+    expect(result!.lastUpdateTimestamp).toBe(gt!.lastUpdateTimestamp);
+    expect(result!.currentRate).toBe(gt!.currentRate);
+
+    // Audit ground truth
+    expect(result!.rateAuthority).toBe(AUTHORITY);
+    // NOTE: installed @solana/buffer-layout ns64 decodes i64 timestamps as JS
+    // numbers, not bigints (despite the .d.ts bigint declaration), so assert
+    // the concrete number values here.
+    expect(result!.initializationTimestamp).toBe(1699999999);
+    expect(result!.preUpdateAverageRate).toBe(1250);
+    expect(result!.lastUpdateTimestamp).toBe(1700000100);
+    expect(result!.currentRate).toBe(1234);
+  });
+
+  it('groupPointer decodes the present branch (64-byte POD layout)', () => {
+    // Fixed 64 bytes: 32 (authority) + 32 (groupAddress), both present
+    const valueData = Buffer.concat([
+      AUTHORITY_BYTES, // authority present
+      new PublicKey('2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo').toBuffer(), // groupAddress present
+    ]);
+    expect(valueData.length).toBe(64);
+
+    const tlv = wrapTlv(ExtensionType.GroupPointer, valueData);
+    const result = decodeGroupPointer(tlv);
+    const gt = getGroupPointerState({ tlvData: tlv } as any);
+    expect(result).not.toBeNull();
+    expect(gt).not.toBeNull();
+
+    // Every field == spl-token getter
+    expect(result!.authority).toBe(gt!.authority!.toBase58());
+    expect(result!.groupAddress).toBe(gt!.groupAddress!.toBase58());
+
+    // Audit ground truth
+    expect(result!.authority).toBe(AUTHORITY);
+    expect(result!.groupAddress).toBe('2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo');
+  });
 });
