@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/michaelmann/token2022-lens/schema/output.schema.json",
+  "$id": "https://github.com/bymichaelmann/token2022-lens/schema/output.schema.json",
   "title": "Token2022LensOutput",
   "description": "JSON Schema for normalized output from token2022-lens",
   "type": "object",

@@ -35,7 +35,7 @@
   "author": "Michael Mann <michaelmann@disroot.org>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/michaelmann/token2022-lens"
+    "url": "https://github.com/bymichaelmann/token2022-lens"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.6",

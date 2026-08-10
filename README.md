@@ -45,7 +45,7 @@ npm install token2022-lens
 ### From source
 
 ```bash
-git clone https://github.com/michaelmann/token2022-lens.git
+git clone https://github.com/bymichaelmann/token2022-lens.git
 cd token2022-lens
 npm install && npm run build
 ```
